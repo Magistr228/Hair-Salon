@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Парикмахерская - Админ панель</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        h1, h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 20px;
+        }
+
+        .appointments-list, .add-form {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .appointment-item {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .appointment-info {
+            flex-grow: 1;
+        }
+
+        .appointment-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .btn-delete {
+            background-color: #ff4444;
+            color: white;
+        }
+
+        .btn-reschedule {
+            background-color: #ffaa00;
+            color: white;
+        }
+
+        .btn-add {
+            background-color: #4CAF50;
+            color: white;
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0 15px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .date-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        .reschedule-form {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            color: white;
+            display: none;
+        }
+
+        .success {
+            background-color: #4CAF50;
+        }
+
+        .error {
+            background-color: #ff4444;
+        }
+    </style>
+</head>
+<body>
+    <h1>✂️ Парикмахерская - Админ панель</h1>
+
+    <div class="container">
+        <!-- Список заявок -->
+        <div class="appointments-list">
+            <h2>📋 Текущие заявки</h2>
+            <div id="appointments-container">
+                <p>Загрузка заявок...</p>
+            </div>
+        </div>
+
+        <!-- Форма добавления -->
+        <div class="add-form">
+            <h2>➕ Добавить новую заявку</h2>
+            <form id="addAppointmentForm">
+                <div class="form-group">
+                    <label for="client_name">Имя клиента:</label>
+                    <input type="text" id="client_name" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="service">Услуга:</label>
+                    <select id="service" required>
+                        <option value="">Выберите услугу</option>
+                        <option value="Мужская стрижка">Мужская стрижка</option>
+                        <option value="Женская стрижка">Женская стрижка</option>
+                        <option value="Стрижка+Бритье">Стрижка+Бритье</option>
+                        <option value="Детская стрижка">Детская стрижка</option>
+                        <option value="Окрашивание">Окрашивание</option>
+                        <option value="Укладка">Укладка</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="appointment_date">Дата:</label>
+                    <input type="date" id="appointment_date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="appointment_time">Время:</label>
+                    <select id="appointment_time" required>
+                        <option value="">Выберите время</option>
+                        <option value="09:00">09:00</option>
+                        <option value="10:00">10:00</option>
+                        <option value="11:00">11:00</option>
+                        <option value="12:00">12:00</option>
+                        <option value="13:00">13:00</option>
+                        <option value="14:00">14:00</option>
+                        <option value="15:00">15:00</option>
+                        <option value="16:00">16:00</option>
+                        <option value="17:00">17:00</option>
+                        <option value="18:00">18:00</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Телефон:</label>
+                    <input type="tel" id="phone" placeholder="+7 (XXX) XXX-XX-XX">
+                </div>
+
+                <div class="form-group">
+                    <label for="notes">Примечания:</label>
+                    <textarea id="notes" rows="3"></textarea>
+                </div>
+
+                <button type="submit" class="btn-add">➕ Добавить заявку</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Уведомления -->
+    <div id="notification" class="notification"></div>
+
+    <script>
+        const API_URL = 'http://localhost:8000/api';
+
+        // Загрузка заявок
+        async function loadAppointments() {
+            try {
+                const response = await fetch(`${API_URL}/appointments`);
+                const appointments = await response.json();
+
+                const container = document.getElementById('appointments-container');
+                if (appointments.length === 0) {
+                    container.innerHTML = '<p>Нет заявок</p>';
+                    return;
+                }
+
+                container.innerHTML = appointments.map(app => `
+                    <div class="appointment-item" id="appointment-${app.id}">
+                        <div class="appointment-info">
+                            <strong>${app.client_name}</strong><br>
+                            Услуга: ${app.service}<br>
+                            Дата: ${new Date(app.appointment_date).toLocaleDateString('ru-RU')}<br>
+                            Время: ${app.appointment_time}<br>
+                            Телефон: ${app.phone || 'не указан'}
+                            ${app.notes ? `<br>Примечания: ${app.notes}` : ''}
+                        </div>
+                        <div class="appointment-actions">
+                            <button onclick="showRescheduleForm(${app.id})" class="btn-reschedule">📅 Перенести</button>
+                            <button onclick="deleteAppointment(${app.id})" class="btn-delete">🗑️ Удалить</button>
+                        </div>
+                        <div id="reschedule-form-${app.id}" class="reschedule-form">
+                            <label>Новая дата:</label>
+                            <div class="date-input">
+                                <input type="date" id="new-date-${app.id}">
+                                <button onclick="rescheduleAppointment(${app.id})">Сохранить</button>
+                                <button onclick="hideRescheduleForm(${app.id})">Отмена</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Ошибка загрузки заявок:', error);
+                showNotification('Ошибка загрузки заявок', 'error');
+            }
+        }
+
+        // Добавление заявки
+        document.getElementById('addAppointmentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const appointment = {
+                client_name: document.getElementById('client_name').value,
+                service: document.getElementById('service').value,
+                appointment_date: document.getElementById('appointment_date').value,
+                appointment_time: document.getElementById('appointment_time').value,
+                phone: document.getElementById('phone').value,
+                notes: document.getElementById('notes').value
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/appointments`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(appointment)
+                });
+
+                if (response.ok) {
+                    showNotification('Заявка добавлена успешно!', 'success');
+                    document.getElementById('addAppointmentForm').reset();
+                    loadAppointments();
+                } else {
+                    throw new Error('Ошибка при добавлении');
+                }
+            } catch (error) {
+                console.error('Ошибка добавления:', error);
+                showNotification('Ошибка при добавлении заявки', 'error');
+            }
+        });
+
+        // Удаление заявки
+        async function deleteAppointment(id) {
+            if (!confirm('Удалить эту заявку?')) return;
+
+            try {
+                const response = await fetch(`${API_URL}/appointments/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    showNotification('Заявка удалена!', 'success');
+                    loadAppointments();
+                } else {
+                    throw new Error('Ошибка при удалении');
+                }
+            } catch (error) {
+                console.error('Ошибка удаления:', error);
+                showNotification('Ошибка при удалении заявки', 'error');
+            }
+        }
+
+        // Перенос заявки
+        function showRescheduleForm(id) {
+            document.getElementById(`reschedule-form-${id}`).style.display = 'block';
+        }
+
+        function hideRescheduleForm(id) {
+            document.getElementById(`reschedule-form-${id}`).style.display = 'none';
+        }
+
+        async function rescheduleAppointment(id) {
+            const newDate = document.getElementById(`new-date-${id}`).value;
+
+            if (!newDate) {
+                showNotification('Выберите новую дату', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/appointments/${id}/reschedule`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ new_date: newDate })
+                });
+
+                if (response.ok) {
+                    showNotification('Заявка перенесена!', 'success');
+                    hideRescheduleForm(id);
+                    loadAppointments();
+                } else {
+                    throw new Error('Ошибка при переносе');
+                }
+            } catch (error) {
+                console.error('Ошибка переноса:', error);
+                showNotification('Ошибка при переносе заявки', 'error');
+            }
+        }
+
+        // Уведомления
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type}`;
+            notification.style.display = 'block';
+
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+
+        // Установка сегодняшней даты по умолчанию
+        document.getElementById('appointment_date').valueAsDate = new Date();
+
+        // Загрузка при старте
+        loadAppointments();
+    </script>
+</body>
+</html>
